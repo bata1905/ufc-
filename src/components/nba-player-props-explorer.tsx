@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { NBA_PLAYER_PROP_MARKET_LABELS } from "@/lib/nba-player-prop-markets";
 
 type Outcome = {
@@ -104,7 +104,7 @@ export default function NbaPlayerPropsExplorer({
   const [filterMarket, setFilterMarket] = useState<string>("all");
   const [search, setSearch] = useState("");
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     setData(null);
     try {
@@ -119,7 +119,12 @@ export default function NbaPlayerPropsExplorer({
     } finally {
       setLoading(false);
     }
-  };
+  }, [eventId]);
+
+  useEffect(() => {
+    if (!eventId) return;
+    void load();
+  }, [load, eventId]);
 
   const loadLadder = async () => {
     setLadderLoading(true);
@@ -186,8 +191,8 @@ export default function NbaPlayerPropsExplorer({
           <h3 className="text-sm font-semibold text-orange-200">Player prop oranlari</h3>
           <p className="mt-1 text-[11px] leading-snug text-zinc-500">
             The Odds API: tum NBA player marketleri (sayi, ribaund, asist, PRA, double-double,
-            alternatif hatlar, vb.) US/AU kitaplarindan toplanir. Her yukleme birden fazla API
-            istegi yapar — kotayi kontrol et.
+            alternatif hatlar, vb.) US/AU kitaplarindan toplanir. Secili mac degisince tablo otomatik
+            yenilenir; kotayi kontrol et.
           </p>
         </div>
         <button
@@ -199,6 +204,10 @@ export default function NbaPlayerPropsExplorer({
           {loading ? "Yukleniyor..." : data?.ok ? "Yenile" : "Prop oranlarini yukle"}
         </button>
       </div>
+
+      {loading && !data ? (
+        <p className="mt-2 text-xs text-zinc-400">Player prop tablosu yukleniyor...</p>
+      ) : null}
 
       <div className="mt-4 rounded-md border border-violet-500/35 bg-violet-950/20 p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -302,7 +311,17 @@ export default function NbaPlayerPropsExplorer({
       </div>
 
       {data && !data.ok ? (
-        <p className="mt-3 text-sm text-red-300">{data.error ?? "Bilinmeyen hata"}</p>
+        <div className="mt-3 space-y-2">
+          <p className="text-sm text-red-300">{data.error ?? "Bilinmeyen hata"}</p>
+          {typeof data.error === "string" && data.error.includes("ODDS_API_KEY") ? (
+            <p className="rounded border border-amber-500/40 bg-amber-950/40 p-2 text-xs text-amber-100">
+              Canli site (Vercel): <strong>Settings → Environment Variables</strong> icine{" "}
+              <code className="rounded bg-zinc-950 px-1 py-0.5 text-amber-50">ODDS_API_KEY</code>{" "}
+              ekle, kaydet, sonra <strong>Deployments → Redeploy</strong>. Yerelde bu anahtar{" "}
+              <code className="text-zinc-300">.env.local</code> icindedir; GitHub&apos;a gitmez.
+            </p>
+          ) : null}
+        </div>
       ) : null}
 
       {data?.batchErrors?.length ? (
